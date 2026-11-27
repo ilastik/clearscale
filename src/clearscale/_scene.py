@@ -498,18 +498,7 @@ class Scene:
         # include_children: Could add optional kwarg if anyone specifically needs to exclude transforms between child
         # multiscales and the additional coordinate systems they define internally. For now kept out of the API.
         include_children: bool = True
-        refs = []
-        for key in (source, to):
-            ref = self._get_ref_for_key(key, include_children)
-            if ref is None:
-                raise ValueError(f"This Scene has no coordinate system matching {key!r}.")
-            if not isinstance(ref, NodeRef):
-                raise ValueError(
-                    f"The axes of {key!r} are unknown because it is not resolved yet. "
-                    "Use `with_resolved` to provide its Multiscale."
-                )
-            refs.append(ref)
-        source_ref, target_ref = refs
+        source_ref, target_ref = (self._resolved_ref_for_key(key, include_children) for key in (source, to))
         graph = self._full_graph if include_children else self._internal_graph
         path = graph.path_between(source_ref, target_ref)
         if path is None:
@@ -556,6 +545,18 @@ class Scene:
         if include_children:
             return self._full_graph.path_between(source_ref, target_ref)
         return self._internal_graph.path_between(source_ref, target_ref)
+
+    def _resolved_ref_for_key(self, key: _AnyCoordinateSystemKey, include_children: bool) -> NodeRef:
+        """Like _get_ref_for_key, but raises ValueError for keys that match nothing or only an unresolved Multiscale."""
+        ref = self._get_ref_for_key(key, include_children)
+        if ref is None:
+            raise ValueError(f"This Scene has no coordinate system matching {key!r}.")
+        if not isinstance(ref, NodeRef):
+            raise ValueError(
+                f"The axes of {key!r} are unknown because it is not resolved yet. "
+                "Use `with_resolved` to provide its Multiscale."
+            )
+        return ref
 
     def _get_ref_for_key(self, key: _AnyCoordinateSystemKey, include_children: bool) -> Optional[AnyRef]:
         if isinstance(key, dict):  # Dict[Literal["path", "name"], Union[RelativePath, CoordinateSystemName]]
