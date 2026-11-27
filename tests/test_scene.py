@@ -1019,6 +1019,13 @@ class TestRelationBetween:
             assert scene.relation_from(a, to=b) is None
         assert "CoordinatesTransform has no SpatialRelation equivalent" in caplog.text, "the reason is logged"
 
+    def test_finds_declared_systems_that_no_transform_connects(self):
+        scene = Scene.from_ome_zarr({"coordinateSystems": [{"name": "lonely", "axes": [{"name": "y"}, {"name": "x"}]}]})
+
+        assert scene.relation_from("lonely", to="lonely") == SameSpace()
+        with pytest.raises(ValueError, match="no coordinate system matching 'nowhere'"):
+            scene.relation_from("lonely", to="nowhere")
+
 
 class TestSceneDisplay:
     @staticmethod

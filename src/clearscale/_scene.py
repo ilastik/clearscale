@@ -569,7 +569,7 @@ class Scene:
         if isinstance(key, CoordinateSystemName):
             # Purely matching by name could bring up refs to any TransformGraphNode
             # (Multiscale, CoordinateSystem, or placeholder _UnresolvedRef)
-            own_systems = self._internal_graph.connected_system_refs
+            own_systems = self._internal_graph.all_system_refs
             for ref in own_systems:  # Expected: These CoordinateSystems can only be retrieved by name
                 if ref.name == key:
                     return ref
