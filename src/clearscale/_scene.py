@@ -479,7 +479,7 @@ class Scene:
 
         `source` and `to` select spaces as follows:
 
-        - a name selects one of the Scene's coordinate systems
+        - a name (str) selects one of the Scene's coordinate systems
         - a Multiscale selects the space of its own data, and `(multiscale, name)` selects one of its other
           coordinate systems
 
@@ -491,9 +491,9 @@ class Scene:
                 from OME-Zarr that contain e.g. displacement fields.
 
         Raises:
-            ValueError: If either space can't be found or isn't resolved yet (see
-                [with_resolved][clearscale.Scene.with_resolved]: the axes of spaces of unresolved Multiscales are
-                unknown).
+            ValueError: If either space can't be found (e.g. selecting a Multiscale instance that is not one of the
+                Scene's [multiscales][clearscale.Scene.multiscales]), or isn't resolved yet (see
+                [with_resolved][clearscale.Scene.with_resolved]).
         """
         # include_children: Could add optional kwarg if anyone specifically needs to exclude transforms between child
         # multiscales and the additional coordinate systems they define internally. For now kept out of the API.
@@ -550,6 +550,11 @@ class Scene:
         """Like _get_ref_for_key, but raises ValueError for keys that match nothing or only an unresolved Multiscale."""
         ref = self._get_ref_for_key(key, include_children)
         if ref is None:
+            if isinstance(key, (tuple, Multiscale)):  # The Multiscale's repr would be unwieldy
+                raise ValueError(
+                    "This Scene does not contain the selected Multiscale. Multiscales are matched by identity: "
+                    "Use the instances in `Scene.multiscales`, not a copy or a Multiscale that you read again."
+                )
             raise ValueError(f"This Scene has no coordinate system matching {key!r}.")
         if not isinstance(ref, NodeRef):
             raise ValueError(
@@ -565,7 +570,9 @@ class Scene:
             return _UnresolvedRef(name=key["name"], path=key["path"])
 
         if isinstance(key, (tuple, Multiscale)):
-            return self._multiscale_key_to_ref(key)
+            ref = self._multiscale_key_to_ref(key)
+            # By identity: Equal Multiscales are interchangeable, but only the Scene's own instances are connected
+            return ref if any(ref.owner is multiscale for multiscale in self.multiscales) else None
 
         if isinstance(key, CoordinateSystemName):
             # Purely matching by name could bring up refs to any TransformGraphNode

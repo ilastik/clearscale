@@ -982,11 +982,25 @@ class TestRelationBetween:
         assert scene.relation_from(volume, to=flat) == ProjectionTo("yx")
         assert scene.relation_from(flat, to=volume) is None
 
-    def test_unrelated_multiscales_have_no_relation(self):
-        a, b = _multiscale(y=2, x=2), _multiscale(y=2, x=2)
+    def test_rejects_multiscales_that_are_not_in_the_scene(self):
+        a = _multiscale(y=2, x=2)
+        stranger = _multiscale(y=2, x=2).with_coordinate_system("world")
         scene = Scene.from_shared_coordinate_system(coordinate_system="stage", connections=[(a, SameSpace(), "a")])
 
-        assert scene.relation_from(a, to=b) is None
+        for key in (stranger, (stranger, "world")):
+            with pytest.raises(ValueError, match="does not contain the selected Multiscale"):
+                scene.relation_from(a, to=key)
+            with pytest.raises(ValueError, match="does not contain the selected Multiscale"):
+                scene.relation_from(key, to="stage")
+
+    def test_rejects_copies_of_the_scenes_multiscales(self):
+        a, b = _multiscale(y=2, x=2), _multiscale(y=2, x=2)
+        scene = Scene.from_multiscale_pair(a=a, b=b, a_to_b=SameSpace(), a_path="a", b_path="b")
+
+        assert a.copy() == a, "equal, but not the instance that the Scene knows"
+        with pytest.raises(ValueError, match="matched by identity"):
+            scene.relation_from(a.copy(), to=b)
+        assert scene.relation_from(a, to=b) == SameSpace()
 
     def test_rejects_unknown_spaces(self):
         a = _multiscale(y=2, x=2)
