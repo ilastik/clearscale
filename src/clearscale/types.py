@@ -10,12 +10,14 @@ from typing import (
     Any,
     Sequence,
     Union,
+    Tuple,
     TYPE_CHECKING,
     TypeAlias,
 )
 
 if TYPE_CHECKING:
     from clearscale._axis_values import Factor, PixelSize, Shape, Translation
+    from clearscale._multiscale import Multiscale
 
 CoordinateSystemName: TypeAlias = str
 """The name of a coordinate system, unique within the Multiscale or Scene that has it."""
@@ -32,6 +34,16 @@ AxisKeyT = TypeVar("AxisKeyT", bound=AxisKey)
 AxisKeyT_co = TypeVar("AxisKeyT_co", bound=AxisKey, covariant=True)
 Json: TypeAlias = Union[str, int, float, bool, Mapping[str, "Json"], Sequence["Json"], None]
 """JSON-shaped values. This annotation does not validate encoder compatibility, finite numbers, or cycles."""
+MultiscaleSystemKey: TypeAlias = Union["Multiscale", Tuple["Multiscale", CoordinateSystemName]]
+"""Selects one of a Multiscale's coordinate systems: A plain Multiscale selects its own (intrinsic) space,
+`(multiscale, name)` selects one of the other coordinate systems it knows.
+
+See [ResolvedSystemKey][clearscale.types.ResolvedSystemKey]"""
+ResolvedSystemKey: TypeAlias = Union[CoordinateSystemName, MultiscaleSystemKey]
+"""Selects a coordinate system whose axes are known: One of the Scene's own (by name), or one of a Multiscale
+(see `MultiscaleSystemKey`).
+
+See [Scene.relation_from][clearscale.Scene.relation_from]"""
 
 
 class _Ordered(Protocol[AxisKeyT_co]):
@@ -128,6 +140,8 @@ class MutableZarrGroup(Protocol):
 
 __all__ = [
     "CoordinateSystemName",
+    "MultiscaleSystemKey",
+    "ResolvedSystemKey",
     "ScaleKey",
     "AxisKey",
     "AxisKeyT",

@@ -19,7 +19,7 @@ from clearscale._services.axis_properties_across_relations import (
 )
 from clearscale._axis_values import AxisKey
 from clearscale._spatial_relations import RelationsParam, SameSpace, SpatialRelation, normalize_relations_param
-from clearscale.types import AxisKeyT, Json
+from clearscale.types import AxisKeyT, Json, MultiscaleSystemKey, ResolvedSystemKey
 from clearscale._transforms import (
     OmeZarrAxes,
     relation_to_transform_canonic,
@@ -38,11 +38,6 @@ from clearscale._transforms import (
 from clearscale._transforms._base import _is_owner_coordinate_system, TransformGraphNode, TRANSFORM_GRAPH_VERSIONS
 
 MultiscalesByPath = Mapping[RelativePath, Multiscale]
-MultiscaleSystemKey = Union[Multiscale, Tuple[Multiscale, CoordinateSystemName]]
-"""Selects one of a Multiscale's coordinate systems: A plain Multiscale selects its own (intrinsic) space,
-`(multiscale, name)` selects one of the other coordinate systems it knows."""
-ResolvedSystemKey = Union[CoordinateSystemName, MultiscaleSystemKey]
-"""Selects a coordinate system whose axes are known: One of the Scene's own (by name), or one of a Multiscale."""
 _AnyCoordinateSystemKey = Union[
     ResolvedSystemKey,
     Dict[Literal["path", "name"], Union[RelativePath, CoordinateSystemName]],
