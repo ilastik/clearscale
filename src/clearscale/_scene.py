@@ -3,7 +3,7 @@ import logging
 from types import MappingProxyType
 from collections.abc import Mapping as MappingABC
 from dataclasses import dataclass, replace
-from typing import Any, Dict, Iterable, Mapping, NamedTuple, Union, Tuple, Literal
+from typing import Any, Dict, Iterable, Mapping, NamedTuple, Union, Tuple, Literal, cast
 from typing import Optional, List
 
 from clearscale._services.display import counted, list_truncated
@@ -197,6 +197,36 @@ class Scene:
                 if isinstance(endpoint, NodeRef) and isinstance(endpoint.owner, Multiscale):
                     multiscales.setdefault(id(endpoint.owner), endpoint.owner)
         return tuple(multiscales.values())
+
+    @functools.cached_property
+    def coordinate_system_names(self) -> Tuple[CoordinateSystemName, ...]:
+        """The names of the coordinate systems that belong to the Scene itself (not its Multiscales), such as the
+        shared system created by [from_shared_coordinate_system][clearscale.Scene.from_shared_coordinate_system].
+
+        Use [coordinate_system_keys][clearscale.Scene.coordinate_system_keys] for all spaces this Scene knows
+        (including its Multiscales and their respective coordinate systems)."""
+        return tuple(ref.name for ref in self._internal_graph.all_system_refs)
+
+    @functools.cached_property
+    def coordinate_system_keys(self) -> Tuple[ResolvedSystemKey, ...]:
+        """Every space that this Scene can relate, as accepted by [relation_from][clearscale.Scene.relation_from]:
+
+        - the name of each of the Scene's own coordinate systems, see
+          [coordinate_system_names][clearscale.Scene.coordinate_system_names]
+        - for each of the Scene's Multiscales in order of appearance: the Multiscale itself (used to retrieve relations
+          to its own data space), followed by `(multiscale, name)` for each of its
+          [coordinate_system_names][clearscale.Multiscale.coordinate_system_names]
+
+        Different Multiscales can have coordinate systems with the same name, hence the `(multiscale, name)` selector.
+        Unresolved Multiscales are not included.
+        See [unresolved_multiscale_paths][clearscale.Scene.unresolved_multiscale_paths] and
+        [with_resolved][clearscale.Scene.with_resolved].
+        """
+        keys: List[ResolvedSystemKey] = list(self.coordinate_system_names)
+        for multiscale in self.multiscales:
+            keys.append(multiscale)
+            keys.extend((multiscale, name) for name in multiscale.coordinate_system_names)
+        return tuple(keys)
 
     @functools.cached_property
     def _full_graph(self):
@@ -458,6 +488,24 @@ class Scene:
         if version not in TRANSFORM_GRAPH_VERSIONS:
             raise ValueError(f"Scenes can only be written in OME-Zarr version 0.6 or 0.9.dev2. Received: {version}")
         return self._internal_graph.to_ome_zarr(version=version, nodes_by_path=self._multiscale_paths)
+
+    def coordinate_system_ome_zarr_axes(self, key: ResolvedSystemKey) -> OmeZarrAxes:
+        """Return the axis properties (e.g. unit) of the space that `key` selects, for any of the keys in
+        [coordinate_system_keys][clearscale.Scene.coordinate_system_keys].
+
+        Like in [relation_from][clearscale.Scene.relation_from], a name selects one of the Scene's coordinate systems,
+        a Multiscale selects the space of its own data, and `(multiscale, name)` selects one of its other coordinate
+        systems.
+
+        Raises:
+            ValueError: If the space can't be found (e.g. a Multiscale must be one of this Scene's
+                [multiscales][clearscale.Scene.multiscales], not a copy), or belongs to a Multiscale that is not
+                resolved yet (see [with_resolved][clearscale.Scene.with_resolved]).
+        """
+        ref = self._resolved_ref_for_key(key, include_children=True)
+        if isinstance(ref.owner, CoordinateSystem):
+            return OmeZarrAxes(ref.owner)
+        return self._source_ome_zarr_axes(cast(NodeRef[Multiscale], ref))
 
     def relation_from(
         self,
