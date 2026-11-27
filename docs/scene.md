@@ -146,6 +146,20 @@ For the chain above, `volume` to `cropped` is a `ProjectionTo`, then an `Affine`
   This includes spaces that are not connected, and spaces reached by dropping axes, which can't be traced backwards: `relation_from(max_projection, to=volume)` is `None` while `relation_from(volume, to=max_projection)` works.
   It also includes connections with no spatial relation equivalent, e.g. a coordinate lookup or a displacement field that was read from a file.
 * It raises `ValueError` if a space can't be found, or if it belongs to a Multiscale that is not resolved yet, because its axes are unknown (see below).
+  Only the specific Multiscale instances in `scene.multiscales` can be found: Even equal copies are different Multiscales that the Scene knows nothing about.
+
+## Listing coordinate systems
+
+```python
+# Only the Scene's own systems
+scene.coordinate_system_names  # ("stage",)
+
+# All spaces the scene knows (same key format as `Scene.relation_from`)
+scene.coordinate_system_keys  # ("stage", tile1, tile2, tile3, (tile3, "deskewed"))
+
+# Axis properties for any of the keys
+scene.coordinate_system_ome_zarr_axes("stage")
+```
 
 ## Reading and writing
 

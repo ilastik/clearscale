@@ -1,4 +1,7 @@
 import logging
+
+from clearscale.types import ResolvedSystemKey
+from typing import Tuple, Sequence, Union, List
 from unittest import mock
 
 import pytest
@@ -1039,6 +1042,172 @@ class TestRelationBetween:
         assert scene.relation_from("lonely", to="lonely") == SameSpace()
         with pytest.raises(ValueError, match="no coordinate system matching 'nowhere'"):
             scene.relation_from("lonely", to="nowhere")
+
+
+class TestCoordinateSystemNames:
+    def test_empty_for_multiscale_pair(self):
+        a, b = _multiscale(y=2, x=2), _multiscale(y=2, x=2)
+        scene = Scene.from_multiscale_pair(a=a, b=b, a_to_b=SameSpace(), a_path="a", b_path="b")
+
+        assert scene.coordinate_system_names == ()
+
+    def test_lists_only_scene_systems(self):
+        a = _multiscale(y=2, x=2).with_coordinate_system("world")
+        b = _multiscale(y=2, x=2).with_coordinate_system("world")
+        scene = Scene.from_shared_coordinate_system(
+            coordinate_system="stage", connections=[(a, SameSpace(), "a"), ((b, "world"), SameSpace(), "b")]
+        )
+
+        assert scene.coordinate_system_names == ("stage",), "neither the multiscales' intrinsic systems nor 'world'"
+
+    def test_lists_declared_systems_that_no_transform_connects(self):
+        axes = [{"name": "y"}, {"name": "x"}]
+        scene = Scene.from_ome_zarr(
+            {"coordinateSystems": [{"name": "first", "axes": axes}, {"name": "second", "axes": axes}]}
+        )
+
+        assert scene.coordinate_system_names == ("first", "second")
+
+    def test_is_available_before_and_after_resolving(self):
+        tiles = [_multiscale(y=2, x=2), _multiscale(y=2, x=2)]
+        scene = Scene.from_shared_coordinate_system(
+            coordinate_system="stage",
+            connections=[(tiles[0], SameSpace(), "tile_0"), (tiles[1], Translation(y=0.0, x=-4.0), "tile_1")],
+        )
+        unresolved = Scene.from_ome_zarr(scene.to_ome_zarr(version="0.6"))
+
+        assert unresolved.coordinate_system_names == ("stage",)
+
+        resolved = unresolved.with_resolved({"tile_0": tiles[0], "tile_1": tiles[1]})
+        assert resolved.coordinate_system_names == ("stage",)
+
+
+class TestCoordinateSystemKeys:
+    @staticmethod
+    def _identities(keys: Sequence[ResolvedSystemKey]) -> List[Union[Tuple[int, str], int, str]]:
+        """Multiscales compare by value, but the keys must be the instances inside the Scene."""
+        return [
+            (id(key[0]), key[1]) if isinstance(key, tuple) else id(key) if isinstance(key, Multiscale) else key
+            for key in keys
+        ]
+
+    def test_lists_own_systems_then_each_multiscale_with_its_systems(self):
+        a = _multiscale(y=2, x=2).with_coordinate_system("world").with_coordinate_system("mm")
+        b = _multiscale(y=2, x=2)
+        scene = Scene.from_shared_coordinate_system(
+            coordinate_system="stage", connections=[(a, SameSpace(), "a"), (b, Translation(y=0.0, x=2.0), "b")]
+        )
+
+        assert self._identities(scene.coordinate_system_keys) == self._identities(
+            ["stage", a, (a, "world"), (a, "mm"), b]
+        )
+
+    def test_distinguishes_equal_names_in_different_multiscales(self):
+        a = _multiscale(y=2, x=2).with_coordinate_system("world")
+        b = _multiscale(y=2, x=2).with_coordinate_system("world")
+        scene = Scene.from_multiscale_pair(a=a, b=b, a_to_b=SameSpace(), a_path="a", b_path="b")
+
+        keys = scene.coordinate_system_keys
+
+        assert self._identities(keys) == self._identities([a, (a, "world"), b, (b, "world")])
+
+    def test_lists_declared_systems_that_no_transform_connects(self):
+        axes = [{"name": "y"}, {"name": "x"}]
+        scene = Scene.from_ome_zarr(
+            {"coordinateSystems": [{"name": "first", "axes": axes}, {"name": "second", "axes": axes}]}
+        )
+
+        assert scene.coordinate_system_keys == ("first", "second")
+
+    def test_lacks_unresolved_multiscales_until_resolved(self):
+        tiles = [_multiscale(y=2, x=2), _multiscale(y=2, x=2)]
+        scene = Scene.from_shared_coordinate_system(
+            coordinate_system="stage",
+            connections=[(tiles[0], SameSpace(), "tile_0"), (tiles[1], Translation(y=0.0, x=-4.0), "tile_1")],
+        )
+        unresolved = Scene.from_ome_zarr(scene.to_ome_zarr(version="0.6"))
+        resolved = unresolved.with_resolved({"tile_0": tiles[0], "tile_1": tiles[1]})
+
+        assert unresolved.coordinate_system_keys == ("stage",)
+        assert self._identities(resolved.coordinate_system_keys) == self._identities(["stage", *tiles])
+
+    def test_every_key_selects_a_space_that_relation_from_finds(self):
+        a = _multiscale(y=2, x=2).with_coordinate_system("world")
+        b = _multiscale(z=1, y=2, x=2).with_coordinate_system("flat", reached_by=ProjectionTo("yx"))
+        scene = Scene.from_shared_coordinate_system(
+            coordinate_system="stage", connections=[((a, "world"), SameSpace(), "a"), ((b, "flat"), SameSpace(), "b")]
+        )
+
+        assert self._identities(scene.coordinate_system_keys) == self._identities(
+            ["stage", a, (a, "world"), b, (b, "flat")]
+        )
+        for key in scene.coordinate_system_keys:
+            assert scene.relation_from(key, to=key) == SameSpace()
+
+
+class TestCoordinateSystemOmeZarrAxes:
+    @staticmethod
+    def _scene_with_units():
+        a = _multiscale(unit=Unit(y="um", x="um"), y=2, x=2).with_coordinate_system(
+            "nano", reached_by=Affine.from_factor({"y": 1000, "x": 1000}), unit={"y": "nm", "x": "nm"}
+        )
+        b = _multiscale(unit=Unit(y="um", x="um"), y=2, x=2)
+        scene = Scene.from_shared_coordinate_system(
+            coordinate_system="stage", connections=[(a, SameSpace(), "a"), (b, Translation(y=0.0, x=2.0), "b")]
+        )
+        return scene, a, b
+
+    def test_returns_the_axes_of_the_scenes_own_systems(self):
+        scene, a, _ = self._scene_with_units()
+
+        assert scene.coordinate_system_ome_zarr_axes("stage") == a.ome_zarr_axes
+
+    def test_returns_the_axes_of_multiscales_and_their_systems(self):
+        scene, a, b = self._scene_with_units()
+
+        assert scene.coordinate_system_ome_zarr_axes(a) == a.ome_zarr_axes
+        assert scene.coordinate_system_ome_zarr_axes(b) == b.ome_zarr_axes
+        assert scene.coordinate_system_ome_zarr_axes((a, "nano")) == a.coordinate_system_ome_zarr_axes("nano")
+        assert scene.coordinate_system_ome_zarr_axes((a, "nano")) != a.ome_zarr_axes, "has its own units"
+
+    def test_accepts_every_key_listed_by_coordinate_system_keys(self):
+        scene, _, _ = self._scene_with_units()
+
+        for key in scene.coordinate_system_keys:
+            assert tuple(scene.coordinate_system_ome_zarr_axes(key)) == ("y", "x")
+
+    def test_returns_the_axes_of_declared_systems_that_no_transform_connects(self):
+        scene = Scene.from_ome_zarr(
+            {"coordinateSystems": [{"name": "lonely", "axes": [{"name": "y", "unit": "um"}, {"name": "x"}]}]}
+        )
+
+        assert scene.coordinate_system_ome_zarr_axes("lonely").get_unit() == Unit(y="um", x="")
+
+    def test_rejects_unknown_systems(self):
+        scene, a, _ = self._scene_with_units()
+
+        with pytest.raises(ValueError, match="no coordinate system matching 'nowhere'"):
+            scene.coordinate_system_ome_zarr_axes("nowhere")
+        with pytest.raises(ValueError, match="does not specify a coordinate system named: 'nowhere'"):
+            scene.coordinate_system_ome_zarr_axes((a, "nowhere"))
+
+    def test_rejects_unrelated_multiscales(self):
+        scene, _, _ = self._scene_with_units()
+        stranger = _multiscale(unit=Unit(y="um", x="um"), y=2, x=2).with_coordinate_system("nano")
+
+        for key in (stranger, (stranger, "nano")):
+            with pytest.raises(ValueError, match="does not contain the selected Multiscale"):
+                scene.coordinate_system_ome_zarr_axes(key)
+
+    def test_requires_resolved_multiscales(self):
+        scene, a, b = self._scene_with_units()
+        paths = {"a": a, "b": b}
+        unresolved = Scene.from_ome_zarr(scene.to_ome_zarr(version="0.6"))
+
+        assert unresolved.coordinate_system_ome_zarr_axes("stage") == a.ome_zarr_axes, "stage is derived from a and b"
+        with pytest.raises(ValueError, match="not resolved yet"):
+            unresolved.coordinate_system_ome_zarr_axes(a._intrinsic_ref.name)
+        assert unresolved.with_resolved(paths).coordinate_system_ome_zarr_axes(a) == a.ome_zarr_axes
 
 
 class TestSceneDisplay:

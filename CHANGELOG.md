@@ -5,6 +5,22 @@ Notable changes to clearscale. 0.9.0 was the first release.
 While clearscale is at 0.9.x, breaking changes may happen in any release.
 We recommend pinning the exact version you build on until 1.0 is released.
 
+## Unreleased
+
+### Features
+
+* `Scene` now lists coordinate systems similar to `Multiscale`: `Scene.coordinate_system_names` gives the Scene's own, `Scene.coordinate_system_keys` gives every space that `Scene.relation_from` accepts (its own names, resolved Multiscales, and `(multiscale, name)` for their other systems), and `Scene.coordinate_system_ome_zarr_axes(key)` returns the axis properties of any of them.
+
+### Changed
+
+* **Breaking:** `Scene.relation_from` raises `ValueError` for a Multiscale that is not part of the Scene, where it used to return `None`.
+  Multiscales are matched by identity, so an equal copy of one of the Scene's Multiscales, or one that you read again, is also rejected: Use the instances in `Scene.multiscales`.
+
+### Fixed
+
+* `Scene.relation_from` raised for a coordinate system that the Scene declares but that no transform connects. It now finds it, and returns `SameSpace()` for its relation to itself.
+
+
 ## 0.9.1
 
 ### Features
