@@ -1,15 +1,16 @@
 # Changelog
 
-Notable changes to clearscale. Versions before 0.9.0 are not listed.
+Notable changes to clearscale. 0.9.0 was the first release.
 
-While clearscale is at 0.9.x, breaking changes may happen in any release. They are marked **Breaking**.
+While clearscale is at 0.9.x, breaking changes may happen in any release.
+We recommend pinning the exact version you build on until 1.0 is released.
 
-## Unreleased
+## 0.9.1
 
 ### Features
 
 * Partial support for experimental OME-Zarr version 0.9.dev2. Its removal of axis number, type and order restrictions (RFC-3), as well as loosening required "omero" properties, is supported; anatomical orientation (RFC-4) is not.
-* Handling relations returned by `Multiscale.relation_to/from_coordinate_system` or `Scene.relation_from` should now be simpler to handle: They now consist of at most one `Affine` for any physical changes, plus potentially `AxisRearrangementTo`/`PremutationTo`/`ProjectionTo` for axis changes, and `AxisRenaming`.
+* Handling relations returned by `Multiscale.relation_to/from_coordinate_system` or `Scene.relation_from` should now be simpler: They now consist of at most one `Affine` for any physical changes, plus potentially `AxisRearrangementTo`/`PermutationTo`/`ProjectionTo` for axis changes, and `AxisRenaming`.
 
 ### Changed
 
