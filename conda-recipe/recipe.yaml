@@ -1,14 +1,14 @@
 # Recipe for manual upload to personal channel
 schema_version: 1
 context:
-  version: "0.9.0"
+  version: "0.9.1"
   python_min: "3.10"
 package:
   name: clearscale
   version: ${{ version }}
 source:
   url: https://pypi.org/packages/source/c/clearscale/clearscale-${{ version }}.tar.gz
-  sha256: a4172af29390d34ede9d6c4c184d8c97f11e296be5c48d792c8edbf082022538
+  sha256: ecb4f40235e0868efb58d139f7903059b2de2f7eead8f84c36202b544f61480e
 build:
   number: 0
   noarch: python
