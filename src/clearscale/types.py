@@ -13,6 +13,7 @@ from typing import (
     Tuple,
     TYPE_CHECKING,
     TypeAlias,
+    runtime_checkable,
 )
 
 if TYPE_CHECKING:
@@ -106,29 +107,36 @@ class HasPixelGrid(Protocol):
 ShapeValue = Union[Sequence[int], ShapeLike, HasShape]
 
 
-class ShapeSourceMap(Protocol):
-    def __getitem__(self, path: str, /) -> ShapeValue: ...
+@runtime_checkable
+class ZarrArray(HasShape, Protocol):
+    """The array alternative in the return type of `zarr.open`."""
+
+    @property
+    def attrs(self) -> Mapping[str, Any]: ...
 
 
-ShapeSource = Union[Literal["singletons"], Callable[[str], ShapeValue], ShapeSourceMap, Mapping[str, ShapeValue]]
-"""Lets clearscale know how to obtain a zarr's array shape in this Python environment.
-
-Options:
-
-- "singletons": Skip obtaining shapes and use placeholder all-singleton shapes (like `Shape(x=1, y=1, z=1)`).
-    This sets `Multiscale.has_shapes = False` as a convenience indicator.
-- Callable: A function that takes a relative path that *should* point to an array, and retrieves its shape tuple.
-    Example: zarr.open_array
-- Map: A dict-like that can be indexed to retrieve shapes like `{ <relative path> : <shape tuple or array> }`.
-    Example: zarr.Group or fsspec.FSMap
-"""
-
-
-class ZarrGroup(ShapeSourceMap, Protocol):
+class ZarrGroup(Protocol):
     """Matches e.g. zarr.Group (zarr-python) or z5py.Group."""
 
     @property
     def attrs(self) -> Mapping[str, Any]: ...
+
+    def __getitem__(self, path: str, /) -> Union[ShapeValue, "ZarrGroup"]: ...
+
+
+ShapeSource = Union[ZarrGroup, Literal["singletons"], Mapping[str, ShapeValue], Callable[[str], ShapeValue], ZarrArray]
+"""Lets clearscale know how to obtain a zarr's array shape in this Python environment.
+
+Options:
+
+- Group: An object where `group[path]` retrieves a zarr array, like `zarr.Group` or `z5py.Group`
+- "singletons": Skip obtaining shapes and use placeholder all-singleton shapes (like `Shape(x=1, y=1, z=1)`).
+  This sets `Multiscale.has_shapes = False` as a convenience indicator.
+- Mapping: A dict-like that can be indexed to retrieve shapes `{<relative path>: <shape tuple or array>}`, like `fsspec.FSMap`
+- Callable: A function that takes a relative path and retrieves the array from it (or its shape), like `zarr.open_array`
+
+(ZarrArray is only included to match `zarr.open`; directly passed arrays are rejected.)
+"""
 
 
 class MutableZarrGroup(Protocol):
@@ -156,7 +164,6 @@ __all__ = [
     "HasShape",
     "HasPixelGrid",
     "ShapeValue",
-    "ShapeSourceMap",
     "ShapeSource",
     "ZarrGroup",
     "MutableZarrGroup",

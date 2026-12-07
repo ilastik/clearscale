@@ -36,7 +36,7 @@ from clearscale._transforms import (
     TransformSignature,
     IDENTITY_TOLERANCE,
 )
-from clearscale.types import ShapeValue, ShapeSource, Json, CoordinateSystemName
+from clearscale.types import ShapeValue, ShapeSource, Json, CoordinateSystemName, ZarrArray, ZarrGroup
 
 logger = logging.getLogger(__name__)
 SUPPORTED_VERSIONS_READ = ("0.1", "0.2", "0.3", "0.4", "0.5", "0.6", "0.9.dev2")
@@ -587,10 +587,10 @@ def normalize_shape_source_to_callable(shape_source: ShapeSource, ndim: int) -> 
     """`ndim` is the number of axes of the image's intrinsic coordinate system, which determines the number of
     dimensions of its arrays. (Guessing it from the metadata is unreliable now that images can have any number of axes.)
     """
-    if shape_source == "singletons":
-        return make_all_singleton_shapes(ndim)
     if isinstance(shape_source, (str, bytes)):
-        raise TypeError(
+        if shape_source == "singletons":
+            return make_all_singleton_shapes(ndim)
+        raise TypeError(  # type: ignore[unreachable-code]  # actually reachable with other strings
             f"Cannot obtain array shape from plain path. Received: {shape_source!r}."
             "Provide the object you will use to read zarr data, e.g. from "
             "zarr.open_group or ts.open({...}).result(), "
@@ -598,11 +598,17 @@ def normalize_shape_source_to_callable(shape_source: ShapeSource, ndim: int) -> 
         )
     if callable(shape_source):
         return lambda path: _normalize_shape_value_to_tuple(shape_source(path))
+    # Let Mapping pass: zarr 2.* group is Mapping. If a subgroup is at "shape", it has `group.shape` (matches ZarrArray)
+    if isinstance(shape_source, ZarrArray) and not isinstance(shape_source, Mapping):
+        raise TypeError(f"Expected a zarr group for shape_source. Pass {{path: array}}. Received {shape_source!r}")
     return lambda path: _normalize_shape_value_to_tuple(shape_source[path])
 
 
-def _normalize_shape_value_to_tuple(value: ShapeValue) -> Tuple[int, ...]:
+def _normalize_shape_value_to_tuple(value: Union[ShapeValue, ZarrGroup]) -> Tuple[int, ...]:
     raw_shape: Any = getattr(value, "shape", value)
+    if raw_shape is value and hasattr(value, "attrs"):
+        # ValueError not TypeError: Most likely borked path metadata, not caller error
+        raise ValueError(f"Expected a Zarr array at the dataset path. Found a group: {value!r}")
     if isinstance(raw_shape, Mapping):
         raw_shape = raw_shape.values()
     try:

@@ -552,6 +552,25 @@ def test_from_ome_zarr_accepts_shape_mapping():
     assert multiscale["s1"].shape == Shape(y=50, x=100)
 
 
+def test_from_ome_zarr_accepts_zarr_open():
+    pytest.importorskip("zarr", minversion="3.0")
+    import zarr  # pyright: ignore[reportMissingImports]
+    from zarr.storage import MemoryStore  # pyright: ignore[reportMissingImports]
+
+    store = MemoryStore()
+    group = zarr.open_group(store, mode="w")
+    group.create_array("s0", shape=(100, 200), dtype="uint8")
+    metadata = {"version": "0.5", "axes": [{"name": "y"}, {"name": "x"}], "datasets": [{"path": "s0"}]}
+
+    opened = zarr.open(store, mode="r")
+    multiscale = Multiscale.from_ome_zarr(metadata, shape_source=opened)
+    assert multiscale["s0"].shape == Shape(y=100, x=200)
+
+    opened = zarr.open(store, path="s0", mode="r")
+    with pytest.raises(TypeError, match="Expected a zarr group"):
+        Multiscale.from_ome_zarr(metadata, shape_source=opened)
+
+
 def test_from_ome_zarr_normalizes_zero_scale_values():
     metadata = {
         "axes": [{"name": "c", "type": "channel"}, {"name": "y", "type": "space"}, {"name": "x", "type": "space"}],
