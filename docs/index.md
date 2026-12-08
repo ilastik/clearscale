@@ -27,13 +27,13 @@ Please try it and let us know if you encounter anything unclear!
 Install from PyPI:
 
 ```bash
-pip install clearscale==0.9.1
+pip install clearscale==0.9.2
 ```
 
 Using conda:
 
 ```bash
-conda install -c conda-forge clearscale==0.9.1
+conda install -c conda-forge clearscale==0.9.2
 ```
 
 Note the conda-forge package requires minimum Python 3.11 due to the channel's convention.

@@ -18,13 +18,13 @@ Your application keeps control of array storage, image processing, and the user 
 Requires Python 3.10 or newer.
 
 ```bash
-pip install clearscale==0.9.1
+pip install clearscale==0.9.2
 ```
 
 Or:
 
 ```bash
-conda install -c conda-forge clearscale==0.9.1
+conda install -c conda-forge clearscale==0.9.2
 ```
 
 The 0.9 series is in beta; the public API may change before 1.0.
