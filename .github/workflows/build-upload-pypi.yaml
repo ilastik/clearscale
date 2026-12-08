@@ -8,10 +8,26 @@ permissions:
   contents: read
 
 jobs:
+  verify-tag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Require tag commit on origin/main
+        run: |
+          if ! git merge-base --is-ancestor HEAD refs/remotes/origin/main; then
+            echo "::error::The tag must point to a commit on origin/main."
+            exit 1
+          fi
+
   ci:
+    needs: verify-tag
     uses: ./.github/workflows/ci.yaml
 
   build:
+    needs: verify-tag
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
