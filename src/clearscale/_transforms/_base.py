@@ -576,14 +576,18 @@ class CoordinateSystem(_AxisMapping[AxisKey, OmeZarrAxis], TransformGraphNode):
             return cls(OmeZarrAxes.fromkeys(["t", "c", "z", "y", "x"]).with_types_inferred())
         if not isinstance(axis_dicts, list):
             raise ValueError(f"Invalid axis metadata. Expected list, received: {system_or_multiscale_dict!r}")
-        if isinstance(axis_dicts[0], str):
+        if all(isinstance(axis_dict, str) for axis_dict in axis_dicts):
             # v0.3 allowed specifying a subset of tczyx, e.g. ["t", "c", "y", "x"]
             return cls(OmeZarrAxes.fromkeys(axis_dicts).with_types_inferred())
         items = []
         seen_axes = set()
         for axis_dict in axis_dicts:
-            if not isinstance(axis_dict, MappingABC) or not axis_dict.get("name"):
-                raise ValueError(f"Invalid axis metadata: Missing axis name. Received: {system_or_multiscale_dict}")
+            if (
+                not isinstance(axis_dict, MappingABC)
+                or not isinstance(axis_dict.get("name"), str)
+                or not axis_dict["name"]
+            ):
+                raise ValueError(f"Invalid axis metadata: Missing/bad axis name. Received: {system_or_multiscale_dict}")
             if axis_dict["name"] in seen_axes:
                 raise ValueError(f"Invalid axis metadata: Two axes named {axis_dict['name']!r} in {axis_dicts!r}")
             seen_axes.add(axis_dict["name"])

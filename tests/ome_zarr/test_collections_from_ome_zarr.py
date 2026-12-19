@@ -180,14 +180,40 @@ class TestOmeroAndImageLabel:
         assert not ome_group.multiscales
 
 
-def test_ome_zarr_group_ignores_invalid_multiscale():
-    invalid_meta = {"multiscales": [{"datasets": [{"malformed": "idk"}]}]}
-    zarr_group = MockZarrGroup(invalid_meta, make_all_singleton_shapes(1))
+def _group_without_arrays(path: str):
+    raise KeyError(path)
+
+
+@pytest.mark.parametrize(
+    "invalid_meta, shape_source, version",
+    [
+        pytest.param(
+            {"multiscales": [{"datasets": [{"malformed": "idk"}]}]}, make_all_singleton_shapes(1), None, id="malformed"
+        ),
+        pytest.param(
+            {
+                "multiscales": [
+                    {
+                        "version": "0.4",
+                        "axes": [{"name": "y", "type": "space"}, {"name": "x", "type": "space"}],
+                        "datasets": [{"path": "s0", "coordinateTransformations": [{"type": "scale", "scale": [1, 1]}]}],
+                    }
+                ]
+            },
+            _group_without_arrays,
+            "0.4",
+            id="missing-array",
+        ),
+        pytest.param({"multiscales": [5]}, make_all_singleton_shapes(1), None, id="not-a-dict"),
+    ],
+)
+def test_ome_zarr_group_ignores_invalid_multiscale(invalid_meta, shape_source, version):
+    zarr_group = MockZarrGroup(invalid_meta, shape_source)
     ome_group = OmeZarrGroup.from_group(zarr_group)
 
     assert ome_group.kind is GroupKind.INVALID
     assert len(ome_group.multiscales) == 0
-    assert ome_group.version is None
+    assert ome_group.version == version
     assert [(obj.kind, obj.metadata) for obj in ome_group.invalid_objects] == [
         ("multiscale", invalid_meta["multiscales"][0])
     ]

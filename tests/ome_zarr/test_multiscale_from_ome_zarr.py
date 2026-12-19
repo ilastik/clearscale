@@ -153,6 +153,13 @@ def _0_4_metadata_without_axes():
         pytest.param(_0_4_metadata_with(axes=[{}]), id="axis-missing-name"),
         pytest.param(_0_4_metadata_with(axes=[3, {"name": "x", "type": "space"}]), id="axis-not-mapping"),
         pytest.param(
+            _0_4_metadata_with(axes=[{"name": ["y"], "type": "space"}, {"name": "x", "type": "space"}]),
+            id="axis-name-not-string",
+        ),
+        pytest.param(
+            _0_4_metadata_with(axes=["y", {"name": "x", "type": "space"}]), id="axes-mix-strings-and-mappings"
+        ),
+        pytest.param(
             _0_4_metadata_with(axes=[{"name": "y", "type": "space"}, {"name": "y", "type": "space"}]),
             id="duplicate-axis-names",
         ),
@@ -183,6 +190,7 @@ def _0_4_metadata_with_s0_transforms(transformations):
         pytest.param(_0_4_metadata_with(datasets=[{"path": "s0"}]), id="missing-dataset-transformations"),
         pytest.param(_0_4_metadata_with_s0_transforms([]), id="empty-dataset-transformations"),
         pytest.param(_0_4_metadata_with_s0_transforms(3), id="dataset-transformations-not-list"),
+        pytest.param(_0_4_metadata_with_s0_transforms([3]), id="dataset-transformation-not-mapping"),
         pytest.param(
             _0_4_metadata_with_s0_transforms([{"type": "scale"}]),
             id="scale-transform-missing-scale",

@@ -367,6 +367,15 @@ def test_image_label_from_ome_zarr_drops_color_entries_whose_only_content_was_an
     assert list(label.labels) == [2, 3], "1 dropped (invalid), 3 kept (empty but not invalid)"
 
 
+@pytest.mark.parametrize("key", ["colors", "properties"])
+@pytest.mark.parametrize("not_a_list", [5, "not-a-list", {"label-value": 1}])
+def test_image_label_from_ome_zarr_ignores_colors_and_properties_that_are_not_lists(key, not_a_list):
+    label = ImageLabel.from_ome_zarr({key: not_a_list, "source": {"image": "../../"}})
+    assert label is not None
+    assert not label.labels
+    assert label.source == "../../"
+
+
 @pytest.mark.parametrize("version", ["0.4", "0.5", "0.6"])
 def test_image_label_value_only_entries_round_trip(version):
     """If the user intentionally specifies empty entries, keep them.
