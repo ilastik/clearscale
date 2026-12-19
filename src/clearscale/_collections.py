@@ -215,7 +215,9 @@ class OmeZarrGroup:
         If it contains plate, well or labels metadata, collect the contained paths to multiscales.
         Invalid or unsupported objects are preserved in `invalid_objects`, including their original metadata.
         """
-        ome_attrs = attrs.get("ome") or attrs
+        ome_attrs = attrs.get("ome")
+        if not ome_attrs or not isinstance(ome_attrs, ABCMapping):
+            ome_attrs = attrs  # 0.4 attrs are not inside "ome"
 
         version = ome_attrs.get("version")
         if not isinstance(version, str) or not version:
@@ -229,10 +231,15 @@ class OmeZarrGroup:
         if isinstance(multiscales_json, list):
             multiscales = []
             for ms_json in multiscales_json:
+                if not isinstance(ms_json, ABCMapping):
+                    invalid.append(InvalidObject("multiscale", ms_json, f"Expected an object, received: {ms_json!r}"))
+                    continue
                 try:
                     multiscales.append(Multiscale.from_ome_zarr(ms_json, shape_source=shape_source))
                 except ValueError as e:
                     invalid.append(InvalidObject("multiscale", ms_json, str(e)))
+                except KeyError as e:
+                    invalid.append(InvalidObject("multiscale", ms_json, f"Could not obtain dataset shape at {e}"))
             if not version and multiscales:
                 for ms_json in multiscales_json:
                     if (

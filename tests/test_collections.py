@@ -299,6 +299,8 @@ def test_ome_zarr_group_collects_labels_series_well_and_plate_paths_in_order():
         {"ome": {"plate": "plate"}},
         {"ome": {"well": {"images": "not-a-list"}}},
         {"ome": {"plate": {"wells": "not-a-list"}}},
+        {"ome": "not-a-dict"},
+        {"ome": ["not-a-dict"]},
     ],
 )
 def test_ome_zarr_group_version_ignores_non_mapping_or_non_list_metadata(attrs):

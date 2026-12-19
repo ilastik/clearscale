@@ -508,10 +508,13 @@ class ImageLabel:
 
         labels: Dict[int, LabelEntry] = {}
 
+        def list_or_empty(v: Any) -> list:
+            return v if isinstance(v, list) else []
+
         def entry_for(label_value: int) -> LabelEntry:
             return labels.setdefault(label_value, LabelEntry())
 
-        for entry_dict in image_label_dict.get("colors") or []:
+        for entry_dict in list_or_empty(image_label_dict.get("colors")):
             if not isinstance(entry_dict, Mapping) or "label-value" not in entry_dict:
                 continue
             try:
@@ -537,7 +540,7 @@ class ImageLabel:
                 continue  # The invalid color was all this entry had to say about the label
             labels[label_value] = entry
 
-        for entry_dict in image_label_dict.get("properties") or []:
+        for entry_dict in list_or_empty(image_label_dict.get("properties")):
             if not isinstance(entry_dict, Mapping) or "label-value" not in entry_dict:
                 continue
             try:
@@ -859,7 +862,7 @@ def require_dataset_paths(raw: Mapping[str, Any]):
 
 def _output_system_name_from_datasets(multiscale: OME_ZARR_MULTISCALE) -> Optional[str]:
     transforms = _as_transform_list(multiscale["datasets"][0].get("coordinateTransformations"))
-    if not transforms:
+    if not transforms or not isinstance(transforms[0], Mapping):
         return None
 
     ref = transforms[0].get("output")
